@@ -1,0 +1,18 @@
+<resources>
+    <string name="kestrel_brand_name">Kestrel</string>
+    <string name="kestrel_org_name">Titan_X_Labs</string>
+    <string name="kestrel_github_url">https://github.com/sohamtamboli-1/AxManager</string>
+    <string name="kestrel_telegram_url">https://t.me/Titan_X_Labs</string>
+    <string name="kestrel_telegram_label">Join our Telegram channel</string>
+    <string name="kestrel_github_label">View source code at GitHub</string>
+    <string name="kestrel_status_working">Working</string>
+    <string name="kestrel_status_stopped">Stopped</string>
+    <string name="kestrel_mode_adb">ADB</string>
+    <string name="kestrel_mode_shell">SHELL</string>
+    <string name="kestrel_mode_root">ROOT</string>
+    <string name="kestrel_ui_style">UI Style</string>
+    <string name="kestrel_ui_style_floating">Floating Pill</string>
+    <string name="kestrel_ui_style_classic">Classic Bar</string>
+    <string name="kestrel_stat_apps">Apps</string>
+    <string name="kestrel_stat_plugins">Plugins</string>
+</resources>
