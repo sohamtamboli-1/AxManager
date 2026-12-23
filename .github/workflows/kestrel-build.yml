@@ -27,7 +27,6 @@ on:
 
 permissions:
   contents: write
-  issues: write
 
 jobs:
   build:
@@ -58,30 +57,31 @@ jobs:
           find manager/src/main/res -name "strings.xml" -exec \
             sed -i 's|<string name="app_name">AxManager</string>|<string name="app_name">Kestrel</string>|g' {} +
 
+      - name: Generate signing keystore and local.properties
+        run: |
+          KEYSTORE_PATH="$GITHUB_WORKSPACE/kestrel-debug.jks"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE_PATH" \
+            -storetype PKCS12 \
+            -alias kestrel \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass kestrel123 \
+            -keypass kestrel123 \
+            -dname "CN=Kestrel, OU=Titan_X_Labs, O=Titan_X_Labs, C=IN"
+          cat > local.properties << EOF
+          signing.storeFile=$KEYSTORE_PATH
+          signing.storePassword=kestrel123
+          signing.keyAlias=kestrel
+          signing.keyPassword=kestrel123
+          EOF
+
       - name: Make gradlew executable
         run: chmod +x gradlew
 
       - name: Build Kestrel Debug APK
-        run: |
-          set -o pipefail
-          ./gradlew :manager:assembleDebug --no-daemon 2>&1 | tee build.log
-
-      - name: Report build failure to GitHub Issue
-        if: failure()
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            const log = fs.existsSync('build.log') ? fs.readFileSync('build.log', 'utf8') : 'No build.log generated.';
-            const lines = log.split('\n');
-            const errors = lines.filter(l => /FAILURE:|What went wrong:|Caused by:|^e: |error:/i.test(l)).slice(-60).join('\n');
-            const tail = lines.slice(-60).join('\n');
-            await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: `Kestrel build failed (${context.sha.slice(0,7)})`,
-              body: `### Key Errors\n\`\`\`\n${errors || 'None matched'}\n\`\`\`\n\n### Last 60 lines\n\`\`\`\n${tail}\n\`\`\``
-            });
+        run: ./gradlew :manager:assembleDebug --no-daemon
 
       - name: Stage APK artifact
         run: |
@@ -108,4 +108,4 @@ jobs:
           make_latest: "true"
           files: dist/Kestrel-debug.apk
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}.
