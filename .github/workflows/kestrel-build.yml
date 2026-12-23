@@ -1,0 +1,91 @@
+name: Build & Release Kestrel APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: "Publish APK as a GitHub Release"
+        type: boolean
+        default: true
+      release_tag:
+        description: "Release tag (e.g. v3.0.0-kestrel.1)"
+        type: string
+        default: "kestrel-latest"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/kestrel-build.yml"
+      - "manager/**"
+      - "server/**"
+      - "reignite/**"
+      - "adb/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK components
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0 ndk;29.0.14206865 cmake;3.22.1"
+
+      - name: Apply Kestrel rebrand (keep internal namespace for plugin compatibility)
+        run: |
+          sed -i 's/applicationId = "frb.axeron.manager"/applicationId = "com.titanxlabs.kestrel"/g' manager/build.gradle.kts
+          find manager/src/main/res -name "strings.xml" -exec \
+            sed -i 's|<string name="app_name">AxManager</string>|<string name="app_name">Kestrel</string>|g' {} +
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build Kestrel Debug APK
+        run: ./gradlew :manager:assembleDebug --no-daemon --stacktrace
+
+      - name: Stage APK artifact
+        run: |
+          mkdir -p dist
+          cp manager/build/outputs/apk/debug/manager-debug.apk dist/Kestrel-debug.apk
+          ls -lh dist/
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kestrel-debug-apk
+          path: dist/Kestrel-debug.apk
+
+      - name: Publish GitHub Release
+        if: (github.event_name == 'workflow_dispatch' && inputs.create_release) || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'kestrel-latest') }}
+          name: "Kestrel (${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'Latest Build') }})"
+          body: |
+            Automated build of **Kestrel** (`com.titanxlabs.kestrel`) by **Titan_X_Labs**.
+            Forked from [fahrez182/AxManager](https://github.com/fahrez182/AxManager) under the Apache License 2.0.
+          prerelease: true
+          make_latest: "true"
+          files: dist/Kestrel-debug.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
